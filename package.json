@@ -1,0 +1,104 @@
+{
+  "name": "magpie-image-cache",
+  "version": "0.1.0",
+  "description": "Magpie gateway plugin that compresses large images across conversation history with a bounded two-tier (memory + disk) cache.",
+  "type": "module",
+  "license": "MIT",
+  "main": "./src/hooks.js",
+  "exports": {
+    ".": "./src/hooks.js",
+    "./cache": "./src/cache.js"
+  },
+  "files": [
+    "src/",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "bun test"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "keywords": [
+    "magpie",
+    "magpie-plugin",
+    "image-compression",
+    "cache",
+    "sharp",
+    "prompt-cache",
+    "llm-gateway"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/5iFish/magpie-image-cache.git"
+  },
+  "homepage": "https://github.com/5iFish/magpie-image-cache#readme",
+  "bugs": {
+    "url": "https://github.com/5iFish/magpie-image-cache/issues"
+  },
+  "dependencies": {
+    "sharp": "^0.35.6"
+  },
+  "magpie": {
+    "name": "Image Cache",
+    "hooks": "./src/hooks.js",
+    "summary": "压缩请求中的大图片（含历史轮次）并维护有界内存+磁盘缓存，兼容 Prompt Cache / Compress large images across conversation history with bounded memory+disk LRU/FIFO cache, Prompt Cache friendly.",
+    "options": {
+      "enabled": true,
+      "protocols": [
+        "responses"
+      ],
+      "agents": [],
+      "models": [],
+      "includeHistory": true,
+      "skipErrorResults": true,
+      "minBytes": 524288,
+      "minSavingsPercent": 5,
+      "maxEdge": 1568,
+      "outputFormat": "jpeg",
+      "quality": 82,
+      "alphaFlatten": true,
+      "alphaBg": "#ffffff",
+      "compressWebp": true,
+      "compressAnimated": false,
+      "cacheDir": "",
+      "diskCacheMaxBytes": 268435456,
+      "diskCacheEviction": "lru",
+      "diskCacheMaxEntryBytes": 4194304,
+      "memoryCacheMaxBytes": 33554432,
+      "negativeCacheEnabled": true,
+      "gatewayTimeoutMs": 15000,
+      "selfTimeoutMs": 12000,
+      "concurrency": 1,
+      "debug": false
+    },
+    "optionDocs": {
+      "enabled": "总开关，关闭后插件直接跳过所有请求 / Master switch; skip all requests when false.",
+      "protocols": "生效协议列表（支持 responses、chat、anthropic、gemini 或 *） / Target protocols (responses, chat, anthropic, gemini, or *).",
+      "agents": "仅对指定 agent 生效，留空表示匹配全部（大小写不敏感） / Allowed ctx.agent names; empty matches all (case-insensitive).",
+      "models": "仅对指定模型生效，支持 * 通配符，留空表示匹配全部 / Allowed body.model patterns (supports * wildcard); empty matches all.",
+      "includeHistory": "是否压缩历史轮次中的图片；false 时仅处理最后一条消息 / Compress images across full conversation history; only last message when false.",
+      "skipErrorResults": "跳过标记为错误的工具返回中的图片 / Skip images inside tool/function results marked as errors.",
+      "minBytes": "触发压缩的最小原图解码字节数（默认 524288 = 512 KiB） / Minimum decoded image size in bytes to compress (default 524288 = 512 KiB).",
+      "minSavingsPercent": "最低压缩收益百分比，低于此值保留原图 / Minimum size reduction percentage required to replace original image.",
+      "maxEdge": "最大长边像素，按比例等比缩小不放大，0 表示不缩放 / Maximum longest edge in pixels (aspect-ratio preserved, no upscaling; 0 disables resizing).",
+      "outputFormat": "输出格式：jpeg、webp 或 auto（有透明且不铺底时转 webp） / Output format: jpeg, webp, or auto (webp for unflattened alpha, otherwise jpeg).",
+      "quality": "压缩质量（1-100） / Output encoder quality (1-100).",
+      "alphaFlatten": "转为 JPEG 时是否将透明通道铺底 / Flatten alpha channel onto alphaBg when encoding to JPEG.",
+      "alphaBg": "透明通道铺底背景色（如 #ffffff） / Background color for alpha flattening (e.g. #ffffff).",
+      "compressWebp": "是否压缩 WebP 输入图片 / Whether to compress WebP input images.",
+      "compressAnimated": "是否压缩多帧动图（APNG/GIF/WebP），默认 false 跳过动图 / Whether to compress animated images (APNG/GIF/WebP); false skips animated images.",
+      "cacheDir": "磁盘缓存目录，留空默认使用 $XDG_CACHE_HOME/magpie-image-cache 或 ~/.cache/magpie-image-cache / Disk cache directory; defaults to $XDG_CACHE_HOME/magpie-image-cache or ~/.cache/magpie-image-cache.",
+      "diskCacheMaxBytes": "磁盘缓存最大总字节数（默认 256 MiB），0 表示禁用磁盘缓存 / Maximum total disk cache bytes (default 256 MiB); 0 disables disk cache.",
+      "diskCacheEviction": "磁盘缓存淘汰策略：lru（最近最少使用）或 fifo（先进先出） / Disk cache eviction policy: lru or fifo.",
+      "diskCacheMaxEntryBytes": "单条写入磁盘缓存的最大图片字节数（默认 4 MiB） / Maximum single compressed image byte size stored on disk (default 4 MiB).",
+      "memoryCacheMaxBytes": "一级内存 LRU 缓存最大字节数（默认 32 MiB），0 表示禁用内存缓存 / Maximum L1 in-memory LRU cache bytes (default 32 MiB); 0 disables memory cache.",
+      "negativeCacheEnabled": "是否缓存无压缩收益的图片，避免后续轮次重复尝试编码 / Cache incompressible images to skip redundant re-encoding in later turns.",
+      "gatewayTimeoutMs": "声明给 Magpie 宿主的插件超时时间（毫秒，默认 15000） / Hook timeout budget advertised to Magpie host in ms (default 15000).",
+      "selfTimeoutMs": "插件内部渐进式软超时预算（毫秒，默认 12000） / Internal progressive soft timeout budget in ms (default 12000).",
+      "concurrency": "单次请求内最大并发编码数（默认 1，适合低配容器） / Max concurrent image encodings per request (default 1).",
+      "debug": "是否向 stderr 输出调试日志 / Emit debug logs to stderr when true."
+    }
+  }
+}
