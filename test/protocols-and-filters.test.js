@@ -27,6 +27,32 @@ describe("config normalization and matching", () => {
     }
   });
 
+  test("package.json magpie.summary is bilingual (single-line, <= 300 UTF-8 bytes) and magpie.icon is valid base64 SVG", async () => {
+    const pkg = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8"));
+    expect(pkg.magpie.summary).toBeObject();
+    for (const lang of ["en", "zh"]) {
+      const value = pkg.magpie.summary[lang];
+      expect(typeof value).toBe("string");
+      expect(value.trim().length).toBeGreaterThan(0);
+      expect(value).not.toMatch(/[\r\n]/);
+      expect(Buffer.byteLength(value, "utf8")).toBeLessThanOrEqual(300);
+    }
+
+    const prefix = "data:image/svg+xml;base64,";
+    expect(typeof pkg.magpie.icon).toBe("string");
+    expect(pkg.magpie.icon.startsWith(prefix)).toBe(true);
+    const b64 = pkg.magpie.icon.slice(prefix.length);
+    expect(b64.length).toBeGreaterThan(0);
+    expect(b64).toMatch(/^[A-Za-z0-9+/]+=*$/);
+    const decodedBuf = Buffer.from(b64, "base64");
+    expect(decodedBuf.toString("base64")).toBe(b64);
+    const svg = decodedBuf.toString("utf8");
+    expect(svg.startsWith("<svg ")).toBe(true);
+    expect(svg.endsWith("</svg>")).toBe(true);
+    expect(svg).toContain('xmlns="http://www.w3.org/2000/svg"');
+    expect(decodedBuf.length).toBeLessThan(2048);
+  });
+
   test("normalizes invalid values safely back to defaults", () => {
     const opts = normalizeOptions({
       enabled: "not-a-bool",
